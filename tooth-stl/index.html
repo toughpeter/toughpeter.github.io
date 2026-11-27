@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>牙齒 STL 擷取</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233b82f6'/%3E%3Cpath d='M7 6.5c1.5-1 3-.6 5 .3 2-.9 3.5-1.3 5-.3 1.6 1.2 1.3 4-.3 6.3-.7 1-.9 2.3-1.1 3.6-.2 1.3-.6 2.6-1.4 2.6-.9 0-1-1.4-1.3-2.8-.2-.9-.5-1.4-.9-1.4s-.7.5-.9 1.4c-.3 1.4-.4 2.8-1.3 2.8-.8 0-1.2-1.3-1.4-2.6-.2-1.3-.4-2.6-1.1-3.6-1.6-2.3-1.9-5.1-.3-6.3z' fill='white'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/style.css?v=20261124d">
+</head>
+<body>
+<aside id="panel">
+  <header class="app-head">
+    <div class="brand">
+      <div class="brand-logo" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 4.5c1.5-1 3-.6 5 .3 2-.9 3.5-1.3 5-.3 1.6 1.2 1.3 4-.3 6.3-.7 1-.9 2.3-1.1 3.6-.2 1.3-.6 3.6-1.4 3.6-.9 0-1-2.4-1.3-3.8-.2-.9-.5-1.4-.9-1.4s-.7.5-.9 1.4c-.3 1.4-.4 3.8-1.3 3.8-.8 0-1.2-2.3-1.4-3.6-.2-1.3-.4-2.6-1.1-3.6-1.6-2.3-1.9-5.1-.3-6.3z"/></svg>
+      </div>
+      <div>
+        <h1>牙齒 STL 擷取</h1>
+        <p class="brand-sub">CBCT → 單顆牙 3D 列印檔</p>
+      </div>
+    </div>
+    <div class="privacy" title="所有運算都在這台電腦的瀏覽器內完成">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
+      影像只在本機處理，不會上傳
+    </div>
+  </header>
+
+  <div class="panel-body">
+    <!-- 步驟列：點已解鎖的步驟可以跳回去 -->
+    <ol id="stepper" aria-label="操作步驟">
+      <li data-go="1"><span>1</span>載入</li>
+      <li data-go="2"><span>2</span>選牙</li>
+      <li data-go="3"><span>3</span>框範圍</li>
+      <li data-go="4"><span>4</span>調整</li>
+      <li data-go="5"><span>5</span>把手</li>
+      <li data-go="6"><span>6</span>下載</li>
+    </ol>
+
+    <!-- 步驟 1 -->
+    <section class="step" data-step="1">
+      <p class="step-kicker">步驟 1 / 6</p>
+      <h2>載入 CT</h2>
+      <p class="lead">選擇 CT 光碟或資料夾（內含 DICOM 檔），也可以直接把資料夾拖到右邊。</p>
+      <div class="pick">
+        <label class="btn primary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
+          <span>選擇資料夾<small>CT 光碟或 DICOM 資料夾</small></span>
+          <input type="file" id="dirInput" webkitdirectory hidden>
+        </label>
+        <label class="btn">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6"/></svg>
+          <span>選擇檔案<small>ZIP 壓縮檔或 .dcm 檔</small></span>
+          <input type="file" id="fileInput" multiple hidden>
+        </label>
+      </div>
+      <div class="progress" id="loadProgress" hidden><div></div></div>
+      <select id="seriesSelect" hidden></select>
+      <div id="loadStatus" class="status"></div>
+      <div class="step-nav"><span></span><button class="next primary" data-next="2" disabled>下一步：選牙 →</button></div>
+    </section>
+
+    <!-- 步驟 2 -->
+    <section class="step" data-step="2" hidden>
+      <p class="step-kicker">步驟 2 / 6</p>
+      <h2>選牙</h2>
+      <p class="lead">找到要擷取的牙齒並標記它。</p>
+      <ol class="steps">
+        <li>在切面上<b>點一下</b>移動十字，<b>滾輪</b>換層，找到要的牙。</li>
+        <li>在牙上<b>雙擊</b>，或把十字移過去後按下面按鈕，牙上會出現<b>紅點</b>。</li>
+        <li>輸入牙位，程式會幫你核對是不是選對邊。</li>
+      </ol>
+      <div class="stack">
+        <button id="setSeedBtn" title="效果和在牙齒上雙擊一樣">選定十字所在的牙齒</button>
+        <label class="num">牙位（FDI）<input type="text" id="toothNo" inputmode="numeric" pattern="[0-9]*" placeholder="例如 38" size="4"></label>
+      </div>
+      <div id="sideInfo" class="status"></div>
+      <div class="step-nav"><button class="back ghost" data-next="1">← 上一步</button><button class="next primary" data-next="3" disabled>下一步：框範圍 →</button></div>
+    </section>
+
+    <!-- 步驟 3 -->
+    <section class="step" data-step="3" hidden>
+      <p class="step-kicker">步驟 3 / 6</p>
+      <h2>框住整顆牙</h2>
+      <p class="lead">黃框以外的東西都不會被抓進來。讓黃框<b>剛好包住整顆牙，含牙根尖</b>。</p>
+      <ul class="steps">
+        <li><b>拖曳黃框的邊或角</b>調整，三個切面都能拖。</li>
+        <li><b>拖曳框外的圓形旋轉鈕</b>，讓框順著牙齒方向。其他切面會同步更新。</li>
+        <li><b>按住 Shift 拖曳</b>可直接畫一個新框。</li>
+        <li>上下牙咬在一起時，在冠狀或矢狀面把框的上／下邊拖到兩牙之間。</li>
+      </ul>
+      <div id="roiInfo" class="status"></div>
+      <div class="roi-tools">
+        <label for="rotatePlane">旋轉平面</label>
+        <select id="rotatePlane"><option value="1">冠狀</option><option value="0">矢狀</option><option value="2">軸狀</option></select>
+        <button id="rotateLeft" title="在選定平面逆時針旋轉 5 度">↶ 5°</button>
+        <button id="rotateRight" title="在選定平面順時針旋轉 5 度">↷ 5°</button>
+        <button id="rotateReset" class="ghost">角度歸零</button>
+      </div>
+      <p class="hint">黃線是框與目前切面的交線；虛線表示框在其他層。旋轉後請重新確認三個切面與牙根尖。</p>
+      <div class="step-nav"><button class="back ghost" data-next="2">← 上一步</button><button id="segBtn" class="next primary">開始分割 →</button></div>
+    </section>
+
+    <!-- 步驟 4 -->
+    <section class="step" data-step="4" hidden>
+      <p class="step-kicker">步驟 4 / 6</p>
+      <h2>調整結果</h2>
+      <p class="lead"><b>橘色</b>就是會做成 3D 的部分。拖動滑桿會即時更新，調到橘色剛好蓋住整顆牙（含牙根尖）、又沒有蓋到骨頭。</p>
+      <div class="tuner">
+        <div class="tuner-head"><span>抓取範圍</span><output id="grabVal">較多（+8）</output></div>
+        <input type="range" id="grab" min="-50" max="50" step="1" value="8">
+        <div class="tuner-scale"><span>← 只抓牙齒<br><small>牙根可能變短</small></span><span>多抓一點 →<br><small>容易黏到骨頭</small></span></div>
+      </div>
+      <div class="tuner">
+        <div class="tuner-head"><span>和旁邊分開的力道</span><output id="erodeVal">不分離</output></div>
+        <input type="range" id="erode" min="0" max="4" step="1" value="0">
+        <div class="tuner-scale"><span>← 弱<br><small>細牙根較完整</small></span><span>強 →<br><small>較容易和骨頭、鄰牙分開</small></span></div>
+      </div>
+      <div class="row"><button id="grabReset" class="ghost">↺ 回到預設值</button></div>
+      <div id="segStatus" class="status"></div>
+
+      <details class="advanced" id="trimBox">
+        <summary>還是黏住？用筆刷手動修</summary>
+        <div class="seg-mode">
+          <label><input type="radio" name="mode" value="view" checked>不用筆刷</label>
+          <label><input type="radio" name="mode" value="erase">擦除</label>
+          <label><input type="radio" name="mode" value="add">補畫</label>
+        </div>
+        <div class="row">
+          <button id="zoomRoiBtn">放大到黃框</button>
+          <button id="zoomResetBtn" class="ghost">還原大小</button>
+        </div>
+        <p class="hint">放大：<b>⌘／Ctrl＋滾輪</b>或觸控板<b>兩指捏合</b>。移動畫面：<b>空白鍵＋拖曳</b>或滑鼠中鍵拖曳。滾輪換層。</p>
+        <label class="slider">筆刷半徑（mm） <input type="range" id="brush" min="0.3" max="5" step="0.1" value="1.2"><output></output></label>
+        <label class="brush-scope" for="brushScope">影響範圍
+          <select id="brushScope">
+            <option value="sphere" selected>球形筆刷（立體修整）</option>
+            <option value="slice">只改目前切片</option>
+            <option value="slab">指定前後厚度</option>
+            <option value="through">貫穿黃框（沿目前視角）</option>
+          </select>
+        </label>
+        <label class="slider" id="brushThicknessRow" hidden>前後總厚度（mm） <input type="range" id="brushThickness" min="0.5" max="20" step="0.5" value="3"><output></output></label>
+        <p id="brushHint" class="hint" aria-live="polite"></p>
+        <p class="hint">也可在右下 <b>3D 模型直接擦除</b>（固定使用球形筆刷）。按住空白鍵拖曳或用右鍵旋轉模型，放開滑鼠後更新模型。可復原上一筆。</p>
+        <div class="row">
+          <button id="undoBtn">↶ 復原</button>
+          <button id="keepBtn" title="刪掉與選定牙齒（紅點）不相連的碎塊">只留相連部分</button>
+        </div>
+      </details>
+
+      <details class="advanced">
+        <summary>進階設定</summary>
+        <p class="hint">CT 上越硬的組織數字越大（大約：軟組織 0–500、骨頭 750–1750、牙根 1500–1800、牙冠 2000 以上、金屬更高）。只有密度在下面兩個數字之間、而且和紅點連在一起的部分，才會算成牙齒。「抓取範圍」滑桿其實就是在調第一個數字。</p>
+        <div class="field">
+          <label for="thLo">最低密度</label>
+          <input type="number" id="thLo">
+          <span class="hint">比這個數字軟的不算牙齒。調高 → 抓得少（牙根可能變短）；調低 → 抓得多（容易黏到骨頭）</span>
+        </div>
+        <div class="field">
+          <label for="thHi">最高密度</label>
+          <input type="number" id="thHi">
+          <span class="hint">比這個數字硬的不算牙齒。通常不用動；想排除金屬牙冠或填補物時才調低</span>
+        </div>
+        <label class="slider" title="把表面小縫隙補起來">補小縫隙 <input type="range" id="close" min="0" max="3" step="1" value="1"><output></output></label>
+        <label class="check"><input type="checkbox" id="fill" checked>填滿牙髓腔（實心列印）</label>
+      </details>
+      <div class="step-nav"><button class="back ghost" data-next="3">← 上一步</button><button class="next primary" data-next="5">下一步：把手 →</button></div>
+    </section>
+
+    <!-- 步驟 5 -->
+    <section class="step" data-step="5" hidden>
+      <p class="step-kicker">步驟 5 / 6・可略過</p>
+      <h2>把手</h2>
+      <p class="lead">在牙冠上加一片圓角扁板，方便手抓、平放與標示；印好後從連接處折掉。不需要就直接按下一步。</p>
+      <div class="card">
+        <label class="check" style="margin:0"><input type="checkbox" id="handleOn"><b>加上把手</b></label>
+      </div>
+      <div id="handleOpts">
+        <label class="big-field">
+          把手文字
+          <input type="text" id="handleText" maxlength="8" placeholder="輸入要印的字">
+          <small class="hint">英數字 4 個以內、中文 1–3 個字最清楚</small>
+        </label>
+        <label class="check" title="牙冠和把手之間有一小段微微變薄的連接區（厚度約 7 成），印好後用手一折就斷，再把斷面磨平"><input type="checkbox" id="handleNeck" checked>留折斷點（連接處微微變薄）</label>
+        <details class="advanced">
+          <summary>把手尺寸</summary>
+          <label class="check"><input type="checkbox" id="handleWAuto" checked>寬度自動（牙齒寬度的 80%）</label>
+          <label class="slider">寬度 mm <input type="range" id="handleW" min="3" max="12" step="0.5" value="6"><output></output></label>
+          <label class="slider">厚度 mm <input type="range" id="handleT" min="1" max="4" step="0.1" value="2"><output></output></label>
+          <label class="slider">長度 mm <input type="range" id="handleL" min="2" max="20" step="0.5" value="4"><output></output></label>
+        </details>
+      </div>
+      <div class="step-nav"><button class="back ghost" data-next="4">← 上一步</button><button id="handleNext" class="next primary" data-next="6">下一步：下載 →</button></div>
+    </section>
+
+    <!-- 步驟 6 -->
+    <section class="step" data-step="6" hidden>
+      <p class="step-kicker">步驟 6 / 6</p>
+      <h2>檢查並下載</h2>
+      <p class="lead">在右下角的 3D 預覽拖曳旋轉、滾輪縮放，確認牙根完整、沒有多餘的骨頭，再下載 STL 送去列印。</p>
+      <div id="meshStatus" class="status"></div>
+      <button id="dlBtn" class="primary big" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        下載 STL
+      </button>
+      <details class="advanced">
+        <summary>表面平滑</summary>
+        <label class="slider">表面平滑 <input type="range" id="sigma" min="0" max="2" step="0.1" value="0.8"><output></output></label>
+        <label class="slider">網格平滑 <input type="range" id="taubin" min="0" max="40" step="1" value="10"><output></output></label>
+        <div class="row"><button id="meshBtn">更新 3D</button></div>
+      </details>
+      <div class="step-nav"><button class="back ghost" data-next="5">← 上一步</button><button class="next" data-next="2" title="同一份 CT 再選另一顆牙">＋ 再做一顆牙</button></div>
+    </section>
+
+    <!-- 畫面顯示：每個步驟都用得到 -->
+    <details class="display-box">
+      <summary>畫面顯示（亮度、對比、放大）</summary>
+      <p class="hint">方向標記：R 右、L 左、A 前、P 後、S 頭側、I 腳側（指患者的方向；軸狀與冠狀面的畫面左邊是患者右邊）。</p>
+      <label class="slider" title="放射科稱為「窗位」（Window Level）">亮度 <input type="range" id="bright" min="0" max="100" step="0.5"><output id="brightVal"></output></label>
+      <label class="slider" title="放射科稱為「窗寬」（Window Width）">對比 <input type="range" id="contrast" min="0" max="100" step="0.5"><output id="contrastVal"></output></label>
+      <div class="row">
+        <button data-preset="all" title="看得到全部組織">全部</button>
+        <button data-preset="bone" title="只看骨頭與牙齒，軟組織變黑">骨頭與牙齒</button>
+        <button data-preset="root" title="拉開牙根與齒槽骨的灰階差，較容易看出牙周膜">分辨牙根與骨頭</button>
+      </div>
+      <p class="hint">也可以在切面上按住<b>右鍵拖曳</b>：左右拖調對比、上下拖調亮度。<span id="winTech"></span></p>
+      <label class="slider">放大 <input type="range" id="zoom" min="1" max="20" step="0.1" value="1"><output id="zoomVal">1×</output></label>
+    </details>
+  </div>
+</aside>
+
+<main id="views">
+  <div class="view" data-axis="2"><canvas></canvas><span class="label">軸狀 Axial</span><span class="idx"></span></div>
+  <div class="view" data-axis="1"><canvas></canvas><span class="label">冠狀 Coronal</span><span class="idx"></span></div>
+  <div class="view" data-axis="0"><canvas></canvas><span class="label">矢狀 Sagittal</span><span class="idx"></span></div>
+  <div class="view" id="view3d">
+    <span class="label">3D 預覽</span>
+    <div class="view-empty" id="empty3d">分割後會在這裡顯示 3D 模型</div>
+    <div class="view-tools"><button id="erase3dBtn" disabled aria-pressed="false">3D 擦除</button><button id="undo3dBtn" disabled>↶ 復原</button><button id="reset3dBtn" title="回到正面視角">↺ 重設視角</button></div>
+  </div>
+
+  <!-- 尚未載入影像時：拖放區 -->
+  <div id="dropzone">
+    <div class="dz-inner">
+      <div class="dz-icon">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+      </div>
+      <h3 id="dzTitle">把 CT 資料夾拖到這裡</h3>
+      <p id="dzSub">或從左側「選擇資料夾」開啟 CT 光碟／DICOM 資料夾、ZIP 檔</p>
+    </div>
+  </div>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dicom-parser@1.8.21/dist/dicomParser.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="js/dicom.js?v=20261116c"></script>
+<script src="js/roi.js?v=20261124d"></script>
+<script src="js/seg.js?v=20261124d"></script>
+<script src="js/mesh.js?v=20261124d"></script>
+<script src="js/app.js?v=20261127a"></script>
+</body>
+</html>
