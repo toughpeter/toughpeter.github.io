@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>牙齒 STL 擷取</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233b82f6'/%3E%3Cpath d='M7 6.5c1.5-1 3-.6 5 .3 2-.9 3.5-1.3 5-.3 1.6 1.2 1.3 4-.3 6.3-.7 1-.9 2.3-1.1 3.6-.2 1.3-.6 2.6-1.4 2.6-.9 0-1-1.4-1.3-2.8-.2-.9-.5-1.4-.9-1.4s-.7.5-.9 1.4c-.3 1.4-.4 2.8-1.3 2.8-.8 0-1.2-1.3-1.4-2.6-.2-1.3-.4-2.6-1.1-3.6-1.6-2.3-1.9-5.1-.3-6.3z' fill='white'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261124d">
+<link rel="stylesheet" href="css/style.css?v=20261127b">
 </head>
 <body>
 <aside id="panel">
@@ -32,14 +32,12 @@
       <li data-go="1"><span>1</span>載入</li>
       <li data-go="2"><span>2</span>選牙</li>
       <li data-go="3"><span>3</span>框範圍</li>
-      <li data-go="4"><span>4</span>調整</li>
-      <li data-go="5"><span>5</span>把手</li>
-      <li data-go="6"><span>6</span>下載</li>
+      <li data-go="4"><span>4</span>下載</li>
     </ol>
 
     <!-- 步驟 1 -->
     <section class="step" data-step="1">
-      <p class="step-kicker">步驟 1 / 6</p>
+      <p class="step-kicker">步驟 1 / 4</p>
       <h2>載入 CT</h2>
       <p class="lead">選擇 CT 光碟或資料夾（內含 DICOM 檔），也可以直接把資料夾拖到右邊。</p>
       <div class="pick">
@@ -62,7 +60,7 @@
 
     <!-- 步驟 2 -->
     <section class="step" data-step="2" hidden>
-      <p class="step-kicker">步驟 2 / 6</p>
+      <p class="step-kicker">步驟 2 / 4</p>
       <h2>選牙</h2>
       <p class="lead">找到要擷取的牙齒並標記它。</p>
       <ol class="steps">
@@ -80,7 +78,7 @@
 
     <!-- 步驟 3 -->
     <section class="step" data-step="3" hidden>
-      <p class="step-kicker">步驟 3 / 6</p>
+      <p class="step-kicker">步驟 3 / 4</p>
       <h2>框住整顆牙</h2>
       <p class="lead">黃框以外的東西都不會被抓進來。讓黃框<b>剛好包住整顆牙，含牙根尖</b>。</p>
       <ul class="steps">
@@ -98,13 +96,19 @@
         <button id="rotateReset" class="ghost">角度歸零</button>
       </div>
       <p class="hint">黃線是框與目前切面的交線；虛線表示框在其他層。旋轉後請重新確認三個切面與牙根尖。</p>
+      <div id="segProgress" class="status" role="status"></div>
       <div class="step-nav"><button class="back ghost" data-next="2">← 上一步</button><button id="segBtn" class="next primary">開始分割 →</button></div>
     </section>
 
     <!-- 步驟 4 -->
     <section class="step" data-step="4" hidden>
-      <p class="step-kicker">步驟 4 / 6</p>
-      <h2>調整結果</h2>
+      <p class="step-kicker">步驟 4 / 4</p>
+      <h2>分割結果</h2>
+      <button id="dlBtn" class="primary big" disabled>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
+        下載 STL
+      </button>
+      <div id="meshStatus" class="status" aria-live="polite"></div>
       <p class="lead"><b>橘色</b>就是會做成 3D 的部分。拖動滑桿會即時更新，調到橘色剛好蓋住整顆牙（含牙根尖）、又沒有蓋到骨頭。</p>
       <div class="tuner">
         <div class="tuner-head"><span>抓取範圍</span><output id="grabVal">較多（+8）</output></div>
@@ -165,52 +169,13 @@
         <label class="slider" title="把表面小縫隙補起來">補小縫隙 <input type="range" id="close" min="0" max="3" step="1" value="1"><output></output></label>
         <label class="check"><input type="checkbox" id="fill" checked>填滿牙髓腔（實心列印）</label>
       </details>
-      <div class="step-nav"><button class="back ghost" data-next="3">← 上一步</button><button class="next primary" data-next="5">下一步：把手 →</button></div>
-    </section>
-
-    <!-- 步驟 5 -->
-    <section class="step" data-step="5" hidden>
-      <p class="step-kicker">步驟 5 / 6・可略過</p>
-      <h2>把手</h2>
-      <p class="lead">在牙冠上加一片圓角扁板，方便手抓、平放與標示；印好後從連接處折掉。不需要就直接按下一步。</p>
-      <div class="card">
-        <label class="check" style="margin:0"><input type="checkbox" id="handleOn"><b>加上把手</b></label>
-      </div>
-      <div id="handleOpts">
-        <label class="big-field">
-          把手文字
-          <input type="text" id="handleText" maxlength="8" placeholder="輸入要印的字">
-          <small class="hint">英數字 4 個以內、中文 1–3 個字最清楚</small>
-        </label>
-        <label class="check" title="牙冠和把手之間有一小段微微變薄的連接區（厚度約 7 成），印好後用手一折就斷，再把斷面磨平"><input type="checkbox" id="handleNeck" checked>留折斷點（連接處微微變薄）</label>
-        <details class="advanced">
-          <summary>把手尺寸</summary>
-          <label class="check"><input type="checkbox" id="handleWAuto" checked>寬度自動（牙齒寬度的 80%）</label>
-          <label class="slider">寬度 mm <input type="range" id="handleW" min="3" max="12" step="0.5" value="6"><output></output></label>
-          <label class="slider">厚度 mm <input type="range" id="handleT" min="1" max="4" step="0.1" value="2"><output></output></label>
-          <label class="slider">長度 mm <input type="range" id="handleL" min="2" max="20" step="0.5" value="4"><output></output></label>
-        </details>
-      </div>
-      <div class="step-nav"><button class="back ghost" data-next="4">← 上一步</button><button id="handleNext" class="next primary" data-next="6">下一步：下載 →</button></div>
-    </section>
-
-    <!-- 步驟 6 -->
-    <section class="step" data-step="6" hidden>
-      <p class="step-kicker">步驟 6 / 6</p>
-      <h2>檢查並下載</h2>
-      <p class="lead">在右下角的 3D 預覽拖曳旋轉、滾輪縮放，確認牙根完整、沒有多餘的骨頭，再下載 STL 送去列印。</p>
-      <div id="meshStatus" class="status"></div>
-      <button id="dlBtn" class="primary big" disabled>
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>
-        下載 STL
-      </button>
       <details class="advanced">
         <summary>表面平滑</summary>
         <label class="slider">表面平滑 <input type="range" id="sigma" min="0" max="2" step="0.1" value="0.8"><output></output></label>
         <label class="slider">網格平滑 <input type="range" id="taubin" min="0" max="40" step="1" value="10"><output></output></label>
         <div class="row"><button id="meshBtn">更新 3D</button></div>
       </details>
-      <div class="step-nav"><button class="back ghost" data-next="5">← 上一步</button><button class="next" data-next="2" title="同一份 CT 再選另一顆牙">＋ 再做一顆牙</button></div>
+      <div class="step-nav"><button class="back ghost" data-next="3">← 上一步</button><button class="next" data-next="2" title="同一份 CT 再選另一顆牙">＋ 再做一顆牙</button></div>
     </section>
 
     <!-- 畫面顯示：每個步驟都用得到 -->
@@ -260,6 +225,6 @@
 <script src="js/roi.js?v=20261124d"></script>
 <script src="js/seg.js?v=20261124d"></script>
 <script src="js/mesh.js?v=20261124d"></script>
-<script src="js/app.js?v=20261127a"></script>
+<script src="js/app.js?v=20261127b"></script>
 </body>
 </html>

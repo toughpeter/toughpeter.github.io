@@ -32,7 +32,10 @@
     $('dzTitle').textContent = busy ? '讀取 CT 中…' : '把 CT 資料夾拖到這裡';
     $('dzSub').textContent = busy ? m : (k === 'err' ? m : '或從左側「選擇資料夾」開啟 CT 光碟／DICOM 資料夾、ZIP 檔');
   };
-  const segStatus = (m, k) => setStatus($('segStatus'), m, k);
+  function segStatus(m, k) {
+    setStatus($('segStatus'), m, k);
+    setStatus($('segProgress'), k === 'err' || m === '分割中…' ? m : '', k);
+  }
   const meshStatus = (m, k) => setStatus($('meshStatus'), m, k);
   // 讓畫面先更新狀態文字；背景分頁不會觸發 requestAnimationFrame，所以加計時器保底
   const nextFrame = () => new Promise(r => { let done = false; const go = () => { if (!done) { done = true; setTimeout(r, 0); } }; requestAnimationFrame(go); setTimeout(go, 60); });
@@ -373,10 +376,15 @@
   let segTimer = null;
   function scheduleSegment() {
     if (!S.seg) return;
+    const seg = S.seg;
+    seg.needsUpdate = true;
+    invalidateMesh();
     clearTimeout(segTimer);
-    segTimer = setTimeout(() => runSegment(true), 120);
+    segTimer = setTimeout(() => { if (S.seg === seg) runSegment(true); }, 120);
   }
   async function runSegment(live) {
+    invalidateMesh();
+    if (S.seg) S.seg.needsUpdate = true;
     if (!S.vol) return segStatus('請先載入影像。', 'err');
     if (!S.seed || !S.roi) return segStatus('請先在牙齒上雙擊，選定要擷取的牙。', 'err');
     const lower = +$('thLo').value, upper = +$('thHi').value;
@@ -394,6 +402,7 @@
       renderAll();
       updateSideInfo();
       refreshSteps();
+      if (!live) goto(4);
       if (live) scheduleMesh(); else await updateMesh();
     } catch (e) { console.error(e); segStatus(e.message, 'err'); }
   }
@@ -407,7 +416,7 @@
     if (!t.length) t.push('✓ 看起來合理。請在三個切面捲動檢查牙根尖是否完整、沒有蓋到骨頭。');
     return t;
   }
-  $('segBtn').addEventListener('click', async () => { await runSegment(false); if (S.seg) goto(4); });
+  $('segBtn').addEventListener('click', () => runSegment(false));
 
   // ---------- 步驟流程 ----------
   // 每一步只顯示該步的控制項；前一步完成才能往後走，已解鎖的步驟可從上方步驟列跳回
@@ -430,8 +439,6 @@
     document.querySelectorAll('.step').forEach(s => { s.hidden = +s.dataset.step !== n; });
     refreshSteps();
     renderAll();
-    // 從步驟列直接跳到下載時，把還沒套用的把手變更也更新進去
-    if (n === 6 && S.seg && (!S.mesh || S.handleDirty)) (S.handleDirty ? applyHandle() : updateMesh());
     $('panel').scrollTop = 0;
   }
   function refreshSteps() {
@@ -442,25 +449,22 @@
       li.classList.toggle('locked', !canGo(k));
     });
     document.querySelectorAll('.step-nav .next[data-next]').forEach(b => { b.disabled = !canGo(+b.dataset.next); });
-    $('handleOpts').classList.toggle('dim', !$('handleOn').checked);
     $('erase3dBtn').disabled = !S.seg;
     $('erase3dBtn').setAttribute('aria-pressed', String(S.mode === 'erase' && S.step === 4));
     $('erase3dBtn').textContent = S.mode === 'erase' && S.step === 4 ? '完成擦除' : '3D 擦除';
     $('undo3dBtn').disabled = !S.undo || !S.seg;
   }
   document.querySelectorAll('#stepper li').forEach(li => li.addEventListener('click', () => goto(+li.dataset.go)));
-  document.querySelectorAll('.step-nav [data-next]').forEach(b => b.addEventListener('click', async () => {
+  document.querySelectorAll('.step-nav [data-next]').forEach(b => b.addEventListener('click', () => {
     const n = +b.dataset.next;
-    if (b.id === 'handleNext' && S.handleDirty) { await applyHandle(); return; }   // 先更新，看過再按下一步
     if (b.textContent.includes('再做一顆牙')) {          // 同一份 CT 選下一顆
       S.seed = null; S.seg = null; S.mesh = null; S.undo = null;
       set3DMesh(null); $('dlBtn').disabled = true; segStatus(''); meshStatus('');
-      $('toothNo').value = ''; $('handleText').value = '';
+      $('toothNo').value = '';
       updateSideInfo(); updateRoiInfo(); renderAll();
     }
     goto(n);
   }));
-  $('handleOn').addEventListener('change', refreshSteps);
 
   // ---------- 修整 ----------
   document.querySelectorAll('input[name=mode]').forEach(r => r.addEventListener('change', () => {
@@ -499,47 +503,32 @@
 
   // ---------- 3D 與 STL ----------
   let meshTimer = null, meshJob = 0;
-  function scheduleMesh() { clearTimeout(meshTimer); meshTimer = setTimeout(updateMesh, 500); }
-  async function updateMesh() {
-    if (!S.seg) return;
+  function invalidateMesh() {
     clearTimeout(meshTimer);
-    const seg = S.seg, job = ++meshJob;
+    meshJob++;
+    S.mesh = null;
+    $('dlBtn').disabled = true;
+  }
+  function scheduleMesh() { invalidateMesh(); meshTimer = setTimeout(updateMesh, 500); }
+  async function updateMesh() {
+    invalidateMesh();
+    if (!S.seg || S.seg.needsUpdate) return;
+    const seg = S.seg, job = meshJob;
     meshStatus('產生 3D 網格中…'); await nextFrame();
     if (S.seg !== seg || job !== meshJob) return;
     try {
       const t0 = performance.now();
-      const withHandle = $('handleOn').checked;
       const sp = [S.vol.sx, S.vol.sy, S.vol.sz];
-      // 新的分割才重新定位；修整、平滑、把手變更時沿用原本的中心與視角
+      // 新的分割才重新定位；修整、平滑時沿用原本的中心與視角
       const fresh = S.meshSeg !== S.seg;
       if (fresh || !S.meshCenter) S.meshCenter = toothCenter(S.seg, sp);
       const mopt = { sigma: +$('sigma').value, taubin: +$('taubin').value, center: S.meshCenter };
-      let warns = [];
-      if (withHandle) {
-        if (fresh) meshStatus('產生 3D 網格（含把手，細網格）中…');
-        // 字朝患者前方（A）；體素軸 a 的 LPS 方向為 dirs[a]，前方 = LPS -y
-        const dirs = axisDirs(S.vol);
-        const spec = Seg.handleSpec(S.vol, S.seg, {
-          width: $('handleWAuto').checked ? null : +$('handleW').value, thick: +$('handleT').value, length: +$('handleL').value, neck: $('handleNeck').checked,
-          text: $('handleText').value.replace(/\s+/g, ''), emboss: 0.35, // 建議值：DLP 樹脂機凸字 0.3–0.5 mm；字高由程式依把手大小自動決定
-          faceHint: [-dirs[0][1], -dirs[1][1], -dirs[2][1]],
-        });
-        warns = spec.warnings;
-        if ($('handleWAuto').checked) { $('handleW').value = spec.width; $('handleW').nextElementSibling.textContent = spec.width; }
-        S.mesh = Mesh.buildWithHandle(S.seg, sp, spec, mopt);
-        S.mesh.handleText = spec.text;
-      } else {
-        S.mesh = Mesh.build(S.seg, sp, mopt);
-      }
-      S.mesh.withHandle = withHandle;
+      S.mesh = Mesh.build(seg, sp, mopt);
       set3DMesh(S.mesh, fresh);
-      // 網格已含目前的把手設定 → 清掉「待更新」狀態
-      S.handleDirty = false; $('handleNext').textContent = '下一步：下載 →'; $('handleNext').classList.remove('attention');
       S.meshSeg = S.seg;
       $('dlBtn').disabled = !S.mesh.triangles;
       const sz = S.mesh.size.map(v => v.toFixed(1)).join(' × ');
-      meshStatus(`網格：${S.mesh.triangles.toLocaleString()} 個三角形，體積 ${S.mesh.volume.toFixed(0)} mm³${withHandle ? '（含把手）' : ''}\n外框尺寸 ${sz} mm（${((performance.now() - t0) / 1000).toFixed(1)} 秒）`
-        + (warns.length ? '\n⚠ ' + warns.join('\n⚠ ') : ''), warns.length ? 'warn' : '');
+      meshStatus(`網格：${S.mesh.triangles.toLocaleString()} 個三角形，體積 ${S.mesh.volume.toFixed(0)} mm³\n外框尺寸 ${sz} mm（${((performance.now() - t0) / 1000).toFixed(1)} 秒）`);
     } catch (e) { console.error(e); meshStatus(e.message, 'err'); }
   }
   // 牙齒（不含把手）外框中心，單位 mm
@@ -554,30 +543,11 @@
   }
   $('meshBtn').addEventListener('click', updateMesh);
   ['sigma', 'taubin'].forEach(id => $(id).addEventListener('change', updateMesh));
-  // 把手設定改了不立刻重建（含細網格要 1–2 秒），而是把「下一步」變成「更新 3D」，按了才重建
-  function markHandleDirty() {
-    if (!S.seg) return;
-    S.handleDirty = true;
-    const b = $('handleNext');
-    b.textContent = '↻ 更新 3D 預覽'; b.classList.add('attention');
-  }
-  async function applyHandle() {
-    const b = $('handleNext');
-    b.disabled = true; b.textContent = '更新中…';
-    await updateMesh();
-    S.handleDirty = false;
-    b.disabled = false; b.textContent = '下一步：下載 →'; b.classList.remove('attention');
-  }
-  ['handleOn', 'handleW', 'handleT', 'handleL', 'handleNeck', 'handleWAuto'].forEach(id => $(id).addEventListener('change', markHandleDirty));
-  $('handleW').addEventListener('input', () => { $('handleWAuto').checked = false; });
-  // 中文輸入法選字中（注音／拼音組字）不算，選完字才標記
-  $('handleText').addEventListener('input', e => { if (!e.isComposing) markHandleDirty(); });
-  $('handleText').addEventListener('compositionend', markHandleDirty);
   $('dlBtn').addEventListener('click', () => {
-    if (!S.mesh) return;
+    if ($('dlBtn').disabled || !S.mesh?.triangles) return;
     const no = $('toothNo').value.trim().replace(/[^\w-]/g, '');
     const d = new Date(), ds = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-    const name = `tooth${no ? '_' + no : ''}${S.mesh.withHandle ? '_handle' : ''}_${ds}.stl`;
+    const name = `tooth${no ? '_' + no : ''}_${ds}.stl`;
     const a = document.createElement('a');
     a.href = URL.createObjectURL(Mesh.toSTL(S.mesh, name));
     a.download = name; a.click();
@@ -838,6 +808,7 @@
     let dragging = false, roiFaces = null, resizeStart = null, rotation = null, lastBrush = null;
     const pos = e => { const r = V.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const applyBrush = (p) => {
+      invalidateMesh();
       Seg.paintStroke(S.vol, S.seg, V.axis, lastBrush, p, +$('brush').value, brushScope(), S.mode === 'erase' ? 0 : 1);
       lastBrush = p.slice();
     };
@@ -1006,6 +977,7 @@
       const radius = +$('brush').value, sp = Roi.spacing(S.vol);
       // 避免游標跨過空隙或跳到背面時，插值擦穿中間整顆牙。
       const from = stroke3D.last && Math.hypot(...p.map((v, a) => (v - stroke3D.last[a]) * sp[a])) <= radius * 4 ? stroke3D.last : null;
+      invalidateMesh();
       Seg.paintStroke(S.vol, S.seg, 2, from, p, radius, { mode: 'sphere' }, 0);
       stroke3D.last = p;
       S.cursor = p.map((v, a) => Math.max(0, Math.min([S.vol.nx, S.vol.ny, S.vol.nz][a] - 1, v)));
