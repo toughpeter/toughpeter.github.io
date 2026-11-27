@@ -478,7 +478,7 @@
     renderAll();
   }));
   function undoStroke() {
-    if (S.seg && S.undo) { S.seg.mask = S.undo; S.undo = null; refreshSteps(); renderAll(); updateMesh(); }
+    if (S.seg && S.undo) { S.seg.mask = S.undo; S.undo = null; if (erasePreview) erasePreview.dirty = true; refreshSteps(); renderAll(); updateMesh(); }
   }
   $('undoBtn').addEventListener('click', undoStroke);
   $('undo3dBtn').addEventListener('click', undoStroke);
@@ -808,8 +808,7 @@
     let dragging = false, roiFaces = null, resizeStart = null, rotation = null, lastBrush = null;
     const pos = e => { const r = V.canvas.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
     const applyBrush = (p) => {
-      invalidateMesh();
-      Seg.paintStroke(S.vol, S.seg, V.axis, lastBrush, p, +$('brush').value, brushScope(), S.mode === 'erase' ? 0 : 1);
+      paintBrushStroke(V.axis, lastBrush, p, +$('brush').value, brushScope(), S.mode === 'erase' ? 0 : 1);
       lastBrush = p.slice();
     };
     const dragRoi = (x, y) => {
@@ -951,6 +950,61 @@
   const v3 = $('view3d');
   let renderer, scene, camera, controls, meshObj = null, brushGhost = null;
   let stroke3D = null;
+  let erasePreview = null;
+
+  // 平滑後的頂點常落在兩個體素之間。將每個頂點對應到最近的牙齒體素，
+  // 切面和 3D 筆刷就能從同一份實際遮罩顯示刪除範圍。
+  function prepareErasePreview() {
+    const geometry = meshObj.geometry;
+    const positions = geometry.getAttribute('position').array;
+    const { lo, size: [w, h, d] } = S.seg.roi;
+    const [sx, sy, sz] = Roi.spacing(S.vol);
+    const [cx, cy, cz] = S.meshCenter;
+    const voxels = new Int32Array(positions.length / 3).fill(-1);
+    for (let v = 0; v < voxels.length; v++) {
+      const x = (positions[3 * v] + cx) / sx - lo[0] - .5;
+      const y = (positions[3 * v + 1] + cy) / sy - lo[1] - .5;
+      const z = (positions[3 * v + 2] + cz) / sz - lo[2] - .5;
+      const ix = Math.round(x), iy = Math.round(y), iz = Math.round(z);
+      let nearest = Infinity;
+      for (let k = Math.max(0, iz - 1); k <= Math.min(d - 1, iz + 1); k++) {
+        for (let j = Math.max(0, iy - 1); j <= Math.min(h - 1, iy + 1); j++) {
+          for (let i = Math.max(0, ix - 1); i <= Math.min(w - 1, ix + 1); i++) {
+            const index = i + w * (j + h * k);
+            if (!S.seg.mask[index]) continue;
+            const distance = ((i - x) * sx) ** 2 + ((j - y) * sy) ** 2 + ((k - z) * sz) ** 2;
+            if (distance < nearest) { nearest = distance; voxels[v] = index; }
+          }
+        }
+      }
+    }
+    const colors = new THREE.BufferAttribute(new Uint8Array(positions.length).fill(255), 3, true);
+    colors.setUsage(THREE.DynamicDrawUsage);
+    geometry.setAttribute('color', colors);
+    meshObj.material.vertexColors = true;
+    meshObj.material.needsUpdate = true;
+    erasePreview = { seg: S.seg, voxels, colors, dirty: false };
+  }
+
+  function paintBrushStroke(axis, from, to, radius, scope, value) {
+    if (value === 0 && !erasePreview && meshObj && S.meshSeg === S.seg) prepareErasePreview();
+    invalidateMesh();
+    Seg.paintStroke(S.vol, S.seg, axis, from, to, radius, scope, value);
+    if (erasePreview) erasePreview.dirty = true;
+  }
+
+  function updateErasePreview() {
+    if (!erasePreview?.dirty || erasePreview.seg !== S.seg) return;
+    const { voxels, colors } = erasePreview;
+    for (let v = 0; v < voxels.length; v++) {
+      const erased = voxels[v] >= 0 && !S.seg.mask[voxels[v]];
+      colors.array[3 * v + 1] = erased ? 6 : 255;
+      colors.array[3 * v + 2] = erased ? 12 : 255;
+    }
+    colors.needsUpdate = true;
+    erasePreview.dirty = false;
+  }
+
   function canErase3D() { return S.step === 4 && S.mode === 'erase' && S.seg && meshObj; }
   function bind3DErase() {
     const canvas = renderer.domElement, raycaster = new THREE.Raycaster();
@@ -977,8 +1031,7 @@
       const radius = +$('brush').value, sp = Roi.spacing(S.vol);
       // 避免游標跨過空隙或跳到背面時，插值擦穿中間整顆牙。
       const from = stroke3D.last && Math.hypot(...p.map((v, a) => (v - stroke3D.last[a]) * sp[a])) <= radius * 4 ? stroke3D.last : null;
-      invalidateMesh();
-      Seg.paintStroke(S.vol, S.seg, 2, from, p, radius, { mode: 'sphere' }, 0);
+      paintBrushStroke(2, from, p, radius, { mode: 'sphere' }, 0);
       stroke3D.last = p;
       S.cursor = p.map((v, a) => Math.max(0, Math.min([S.vol.nx, S.vol.ny, S.vol.nz][a] - 1, v)));
       renderAll();
@@ -1035,6 +1088,7 @@
       controls.mouseButtons.RIGHT = canErase3D() ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
       if (!canErase3D() || S.spaceDown || !S.hover3d) brushGhost.visible = false;
       if (!stroke3D) controls.update();
+      updateErasePreview();
       renderer.render(scene, camera);
     })();
   }
@@ -1045,6 +1099,7 @@
   }
   function set3DMesh(m, resetCamera = true) {
     if (!scene) return;
+    erasePreview = null;
     if (meshObj) { scene.remove(meshObj); meshObj.geometry.dispose(); meshObj.material.dispose(); meshObj = null; }
     if (brushGhost) brushGhost.visible = false;
     $('empty3d').hidden = !!(m && m.triangles);

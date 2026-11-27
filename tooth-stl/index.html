@@ -146,7 +146,7 @@
         </label>
         <label class="slider" id="brushThicknessRow" hidden>前後總厚度（mm） <input type="range" id="brushThickness" min="0.5" max="20" step="0.5" value="3"><output></output></label>
         <p id="brushHint" class="hint" aria-live="polite"></p>
-        <p class="hint">也可在右下 <b>3D 模型直接擦除</b>（固定使用球形筆刷）。按住空白鍵拖曳或用右鍵旋轉模型，放開滑鼠後更新模型。可復原上一筆。</p>
+        <p class="hint">也可在右下 <b>3D 模型直接擦除</b>（固定使用球形筆刷）。按住空白鍵拖曳或用右鍵旋轉模型，在切面或模型上拖曳擦除時，3D 表面會以紅色標出整筆擦除範圍，放開後更新模型。可復原上一筆。</p>
         <div class="row">
           <button id="undoBtn">↶ 復原</button>
           <button id="keepBtn" title="刪掉與選定牙齒（紅點）不相連的碎塊">只留相連部分</button>
@@ -225,6 +225,6 @@
 <script src="js/roi.js?v=20261124d"></script>
 <script src="js/seg.js?v=20261124d"></script>
 <script src="js/mesh.js?v=20261124d"></script>
-<script src="js/app.js?v=20261127b"></script>
+<script src="js/app.js?v=20261127c"></script>
 </body>
 </html>
