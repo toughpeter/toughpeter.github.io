@@ -206,6 +206,11 @@ details.display-box { margin: 22px 0 20px; }
 .view .idx { right: 8px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .view .idx:empty { display: none; }
 body.mode-erase .view[data-axis] canvas, body.mode-add .view[data-axis] canvas { cursor: none; }
+.view-brush-size:not([hidden]) { position: absolute; right: 8px; bottom: 48px; z-index: 1; display: grid;
+  grid-template-columns: 1fr auto; align-items: center; width: min(190px, calc(100% - 16px));
+  padding: 6px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: rgba(11,14,19,.9); font-size: 13px; }
+.view-brush-size output { font-variant-numeric: tabular-nums; }
+.view-brush-size input { grid-column: 1 / -1; }
 .view-tools { position: absolute; right: 8px; bottom: 8px; z-index: 1; display: flex; gap: 6px; }
 .view-tools button { padding: 5px 10px; font-size: 12px; background: rgba(11, 14, 19, .72); backdrop-filter: blur(6px); border-color: rgba(255,255,255,.1); }
 .view-empty { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; color: var(--faint); font-size: 13px; padding: 20px; pointer-events: none; }

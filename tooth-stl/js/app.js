@@ -450,8 +450,10 @@
     });
     document.querySelectorAll('.step-nav .next[data-next]').forEach(b => { b.disabled = !canGo(+b.dataset.next); });
     $('erase3dBtn').disabled = !S.seg;
-    $('erase3dBtn').setAttribute('aria-pressed', String(S.mode === 'erase' && S.step === 4));
-    $('erase3dBtn').textContent = S.mode === 'erase' && S.step === 4 ? '完成擦除' : '3D 擦除';
+    const erasing = !!S.seg && S.mode === 'erase' && S.step === 4;
+    $('brush3dTools').hidden = !erasing;
+    $('erase3dBtn').setAttribute('aria-pressed', String(erasing));
+    $('erase3dBtn').textContent = erasing ? '完成擦除' : '3D 擦除';
     $('undo3dBtn').disabled = !S.undo || !S.seg;
   }
   document.querySelectorAll('#stepper li').forEach(li => li.addEventListener('click', () => goto(+li.dataset.go)));
@@ -498,7 +500,19 @@
   }
   $('brushScope').addEventListener('change', updateBrushHint);
   $('brushThickness').addEventListener('input', updateBrushHint);
-  $('brush').addEventListener('input', updateBrushHint);
+  const brush = $('brush'), brush3d = $('brush3d');
+  for (const key of ['min', 'max', 'step']) brush3d[key] = brush[key];
+  function syncBrushSize(value) {
+    brush.value = value;
+    brush3d.value = brush.value;
+    $('brushValue').textContent = brush.value;
+    $('brush3dValue').textContent = brush.value + ' mm';
+    if (brushGhost) brushGhost.scale.setScalar(+brush.value);
+    updateBrushHint();
+  }
+  for (const slider of [brush, brush3d]) {
+    slider.addEventListener('input', () => syncBrushSize(slider.value));
+  }
   $('keepBtn').addEventListener('click', () => { if (!S.seg) return; S.undo = S.seg.mask.slice(); Seg.keepConnected(S.seg); refreshSteps(); renderAll(); updateMesh(); });
 
   // ---------- 3D 與 STL ----------
@@ -1178,7 +1192,7 @@
   // 給測試 / 開發用
   S.loadFiles = loadFiles;
   S.debug = { views, zoomAt, setZoom }; // 開發除錯用
-  updateBrushHint();
+  syncBrushSize(brush.value);
   goto(1);
   renderAll();
 })();

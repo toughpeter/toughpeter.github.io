@@ -6,7 +6,7 @@
 <meta name="color-scheme" content="dark">
 <title>牙齒 STL 擷取</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%233b82f6'/%3E%3Cpath d='M7 6.5c1.5-1 3-.6 5 .3 2-.9 3.5-1.3 5-.3 1.6 1.2 1.3 4-.3 6.3-.7 1-.9 2.3-1.1 3.6-.2 1.3-.6 2.6-1.4 2.6-.9 0-1-1.4-1.3-2.8-.2-.9-.5-1.4-.9-1.4s-.7.5-.9 1.4c-.3 1.4-.4 2.8-1.3 2.8-.8 0-1.2-1.3-1.4-2.6-.2-1.3-.4-2.6-1.1-3.6-1.6-2.3-1.9-5.1-.3-6.3z' fill='white'/%3E%3C/svg%3E">
-<link rel="stylesheet" href="css/style.css?v=20261127b">
+<link rel="stylesheet" href="css/style.css?v=20261127d">
 </head>
 <body>
 <aside id="panel">
@@ -135,7 +135,7 @@
           <button id="zoomResetBtn" class="ghost">還原大小</button>
         </div>
         <p class="hint">放大：<b>⌘／Ctrl＋滾輪</b>或觸控板<b>兩指捏合</b>。移動畫面：<b>空白鍵＋拖曳</b>或滑鼠中鍵拖曳。滾輪換層。</p>
-        <label class="slider">筆刷半徑（mm） <input type="range" id="brush" min="0.3" max="5" step="0.1" value="1.2"><output></output></label>
+        <label class="slider">筆刷半徑（mm） <input type="range" id="brush" min="0.3" max="5" step="0.1" value="1.2"><output id="brushValue" for="brush">1.2</output></label>
         <label class="brush-scope" for="brushScope">影響範圍
           <select id="brushScope">
             <option value="sphere" selected>球形筆刷（立體修整）</option>
@@ -202,6 +202,11 @@
   <div class="view" id="view3d">
     <span class="label">3D 預覽</span>
     <div class="view-empty" id="empty3d">分割後會在這裡顯示 3D 模型</div>
+    <div class="view-brush-size" id="brush3dTools" hidden>
+      <label for="brush3d">擦除半徑</label>
+      <output id="brush3dValue" for="brush3d">1.2 mm</output>
+      <input id="brush3d" type="range" aria-label="3D 擦除半徑（mm）">
+    </div>
     <div class="view-tools"><button id="erase3dBtn" disabled aria-pressed="false">3D 擦除</button><button id="undo3dBtn" disabled>↶ 復原</button><button id="reset3dBtn" title="回到正面視角">↺ 重設視角</button></div>
   </div>
 
@@ -225,6 +230,6 @@
 <script src="js/roi.js?v=20261124d"></script>
 <script src="js/seg.js?v=20261124d"></script>
 <script src="js/mesh.js?v=20261124d"></script>
-<script src="js/app.js?v=20261127c"></script>
+<script src="js/app.js?v=20261127d"></script>
 </body>
 </html>
